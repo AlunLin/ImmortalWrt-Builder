@@ -76,7 +76,7 @@ jobs:
             build-essential clang flex bison g++ gawk gcc-multilib g++-multilib \
             gettext git libncurses-dev libssl-dev python3-setuptools rsync unzip \
             zlib1g-dev file wget curl time xsltproc libelf-dev qemu-utils \
-            device-tree-compiler python3-pyelftools python3-yaml
+            device-tree-compiler python3-pyelftools python3-yaml ccache
           sudo timedatectl set-timezone UTC
 
       - name: Clone ImmortalWrt stable source
@@ -134,6 +134,7 @@ jobs:
           CONFIG_TARGET_IMAGES_GZIP=y
           CONFIG_IPV6=y
           CONFIG_KERNEL_IPV6=y
+          CONFIG_CCACHE=y
 
           CONFIG_PACKAGE_luci=y
           CONFIG_PACKAGE_luci-base=y
@@ -246,10 +247,20 @@ jobs:
           cd immortalwrt
           make download -j8 2>&1 | tee ../download.log
 
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: immortalwrt/.ccache
+          key: ccache-${{ runner.os }}-${{ inputs.release_tag }}-${{ hashFiles('config/**', '.github/workflows/immortalwrt-build.yml') }}
+          restore-keys: |
+            ccache-${{ runner.os }}-${{ inputs.release_tag }}-
+
       - name: Compile firmware
         run: |
           set -o pipefail
           cd immortalwrt
+          mkdir -p .ccache
+          CCACHE_DIR="$PWD/.ccache" ccache --max-size=2G
           make -j"$(nproc)" 2>&1 | tee ../build.log
 
       - name: Collect firmware, manifest, config and logs
