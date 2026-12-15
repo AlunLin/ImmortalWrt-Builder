@@ -1,0 +1,264 @@
+name: ImmortalWrt x86-64 EXT4 build
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Official stable ImmortalWrt tag (default v25.12.2)"
+        required: true
+        default: "v25.12.2"
+        type: string
+      hostname:
+        description: "Router hostname"
+        required: true
+        default: "SANAEKO-RT"
+        type: string
+      lan_ip:
+        description: "LAN IPv4 address"
+        required: true
+        default: "192.168.0.1"
+        type: string
+      rootfs_size:
+        description: "EXT4 rootfs partition size (MiB)"
+        required: true
+        default: "4096"
+        type: choice
+        options: ["512", "1024", "2048", "4096", "8192"]
+      default_theme:
+        description: "Default LuCI theme"
+        required: true
+        default: "vantage"
+        type: choice
+        options: ["vantage", "argon"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: immortalwrt-${{ github.ref }}-${{ inputs.release_tag }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout builder repository
+        uses: actions/checkout@v4
+
+      - name: Validate inputs
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          HOSTNAME: ${{ inputs.hostname }}
+          LAN_IP: ${{ inputs.lan_ip }}
+          ROOTFS_SIZE: ${{ inputs.rootfs_size }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "::error::Use a stable release tag, e.g. v25.12.2"; exit 1;
+          }
+          [[ "$HOSTNAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$ ]] || {
+            echo "::error::Invalid hostname"; exit 1;
+          }
+          python3 -c 'import ipaddress,os; ipaddress.IPv4Address(os.environ["LAN_IP"])'
+          [[ "$ROOTFS_SIZE" =~ ^[0-9]+$ ]] && (( ROOTFS_SIZE >= 512 )) || {
+            echo "::error::RootFS size must be at least 512 MiB"; exit 1;
+          }
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential clang flex bison g++ gawk gcc-multilib g++-multilib \
+            gettext git libncurses-dev libssl-dev python3-setuptools rsync unzip \
+            zlib1g-dev file wget curl time xsltproc libelf-dev qemu-utils \
+            device-tree-compiler python3-pyelftools python3-yaml
+          sudo timedatectl set-timezone UTC
+
+      - name: Clone ImmortalWrt stable source
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          TAG="${RELEASE_TAG#v}"
+          git clone --filter=blob:none https://github.com/immortalwrt/immortalwrt.git immortalwrt
+          cd immortalwrt
+          git fetch --depth=1 origin "refs/tags/${TAG}:refs/tags/${TAG}" ||
+            git fetch --depth=1 origin "refs/tags/v${TAG}:refs/tags/v${TAG}"
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            git checkout --detach "${TAG}"
+          else
+            git checkout --detach "v${TAG}"
+          fi
+          echo "SOURCE_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          echo "SOURCE_TAG=$(git describe --tags --always)" >> "$GITHUB_ENV"
+
+      - name: Configure and install feeds
+        run: |
+          set -euo pipefail
+          cd immortalwrt
+          cat >> feeds.conf.default <<'EOF'
+          src-git passwall_packages https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git;main
+          src-git passwall_luci https://github.com/Openwrt-Passwall/openwrt-passwall.git;main
+          src-git openclash https://github.com/vernesong/OpenClash.git;master
+          src-git argon https://github.com/jerrykuku/luci-theme-argon.git;master
+          src-git vantage https://github.com/anothaDev/luci-theme-vantage.git;main
+          EOF
+          ./scripts/feeds update -a 2>&1 | tee ../feeds-update.log
+          ./scripts/feeds install -a 2>&1 | tee ../feeds-install.log
+
+      - name: Apply network config and build configuration
+        env:
+          HOSTNAME: ${{ inputs.hostname }}
+          LAN_IP: ${{ inputs.lan_ip }}
+          ROOTFS_SIZE: ${{ inputs.rootfs_size }}
+          DEFAULT_THEME: ${{ inputs.default_theme }}
+        run: |
+          set -euo pipefail
+          cd immortalwrt
+          mkdir -p files/etc/config files/etc/uci-defaults
+          install -m 0644 ../files/etc/config/network files/etc/config/network
+          sed -i "s/__LAN_IP__/${LAN_IP}/g" files/etc/config/network
+          install -m 0755 ../files/etc/uci-defaults/99-builder-settings files/etc/uci-defaults/99-builder-settings
+          sed -i "s/__HOSTNAME__/${HOSTNAME}/g; s/__DEFAULT_THEME__/${DEFAULT_THEME}/g" \
+            files/etc/uci-defaults/99-builder-settings
+
+          cp ../config/base.config .config
+          cat >> .config <<EOF
+          CONFIG_TARGET_x86=y
+          CONFIG_TARGET_x86_64=y
+          CONFIG_TARGET_x86_64_DEVICE_generic=y
+          CONFIG_TARGET_ROOTFS_EXT4FS=y
+          CONFIG_TARGET_ROOTFS_PARTSIZE=${ROOTFS_SIZE}
+          CONFIG_TARGET_IMAGES_GZIP=y
+          CONFIG_IPV6=y
+          CONFIG_KERNEL_IPV6=y
+
+          CONFIG_PACKAGE_luci=y
+          CONFIG_PACKAGE_luci-base=y
+          CONFIG_PACKAGE_luci-compat=y
+          CONFIG_PACKAGE_luci-nginx=y
+          CONFIG_PACKAGE_nginx=y
+          CONFIG_PACKAGE_nginx-ssl=y
+          # Modern LuCI uses luci-proto-wireguard for WireGuard protocol configuration.
+          CONFIG_PACKAGE_luci-proto-wireguard=y
+          CONFIG_PACKAGE_wireguard-tools=y
+          CONFIG_PACKAGE_kmod-wireguard=y
+          CONFIG_PACKAGE_luci-app-ddns-go=y
+          CONFIG_PACKAGE_luci-app-vlmcsd=y
+          CONFIG_PACKAGE_luci-app-passwall=y
+          CONFIG_PACKAGE_luci-app-openclash=y
+          CONFIG_PACKAGE_luci-theme-argon=y
+          CONFIG_PACKAGE_luci-theme-vantage=y
+
+          CONFIG_PACKAGE_dnsmasq-full=y
+          CONFIG_PACKAGE_bash=y
+          CONFIG_PACKAGE_curl=y
+          CONFIG_PACKAGE_ca-bundle=y
+          CONFIG_PACKAGE_ip-full=y
+          CONFIG_PACKAGE_unzip=y
+          CONFIG_PACKAGE_ruby=y
+          CONFIG_PACKAGE_ruby-yaml=y
+          CONFIG_PACKAGE_kmod-tun=y
+          CONFIG_PACKAGE_kmod-nft-tproxy=y
+          CONFIG_PACKAGE_odhcp6c=y
+          CONFIG_PACKAGE_odhcpd-ipv6only=y
+          EOF
+
+          # Nginx is the LuCI web server; do not install uHTTPd.
+          echo '# CONFIG_PACKAGE_uhttpd is not set' >> .config
+          make defconfig 2>&1 | tee ../defconfig.log
+
+          # Fail early if requested packages did not resolve from the selected feeds.
+          for pkg in luci-proto-wireguard luci-app-ddns-go luci-app-vlmcsd \
+                     luci-app-passwall luci-app-openclash luci-theme-argon \
+                     luci-theme-vantage luci-nginx nginx; do
+            if ! grep -Eq "^CONFIG_PACKAGE_${pkg}=y$" .config; then
+              echo "::error::Package ${pkg} is unavailable or incompatible with ${SOURCE_TAG}."
+              exit 1
+            fi
+          done
+
+      - name: Cache downloaded source archives
+        uses: actions/cache@v4
+        with:
+          path: immortalwrt/dl
+          key: dl-${{ runner.os }}-${{ inputs.release_tag }}-${{ hashFiles('config/**') }}
+          restore-keys: |
+            dl-${{ runner.os }}-${{ inputs.release_tag }}-
+
+      - name: Download package sources
+        run: |
+          set -o pipefail
+          cd immortalwrt
+          make download -j8 2>&1 | tee ../download.log
+
+      - name: Compile firmware
+        run: |
+          set -o pipefail
+          cd immortalwrt
+          make -j"$(nproc)" 2>&1 | tee ../build.log
+
+      - name: Collect firmware, manifest, config and logs
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          HOSTNAME: ${{ inputs.hostname }}
+          LAN_IP: ${{ inputs.lan_ip }}
+          ROOTFS_SIZE: ${{ inputs.rootfs_size }}
+          DEFAULT_THEME: ${{ inputs.default_theme }}
+        run: |
+          set -euo pipefail
+          OUT="immortalwrt/bin/targets/x86/64"
+          test -d "$OUT"
+          mkdir -p release/firmware release/metadata release/logs
+
+          # The requested output is EFI. Include only the combined EXT4 EFI disk image.
+          find "$OUT" -maxdepth 1 -type f \
+            \( -name '*ext4-combined-efi.img.gz' -o -name '*ext4-combined-efi.qcow2.gz' \
+               -o -name '*ext4-combined-efi.vdi.gz' -o -name '*ext4-combined-efi.vhdx.gz' \
+               -o -name '*ext4-combined-efi.vmdk.gz' \) \
+            -exec cp -v {} release/firmware/ \;
+          test -n "$(find release/firmware -type f -print -quit)" || {
+            echo "::error::No EXT4 EFI combined image found"; exit 1;
+          }
+
+          cp immortalwrt/.config release/metadata/immortalwrt.config
+          cp immortalwrt/feeds.conf.default release/metadata/feeds.conf.default
+          find "$OUT" -maxdepth 1 -type f -name '*.manifest' -exec cp -v {} release/metadata/ \;
+          find "$OUT" -maxdepth 1 -type f -name 'profiles.json' -exec cp -v {} release/metadata/ \;
+          cp feeds-update.log feeds-install.log defconfig.log download.log build.log release/logs/
+
+          cat > release/metadata/BUILD-INFO.txt <<EOF
+          ImmortalWrt release: ${RELEASE_TAG}
+          Source tag: ${SOURCE_TAG}
+          Source commit: ${SOURCE_COMMIT}
+          Target: x86 / x86_64 / Generic
+          Filesystem: EXT4
+          Boot: EFI
+          RootFS partition: ${ROOTFS_SIZE} MiB
+          Hostname: ${HOSTNAME}
+          LAN: ${LAN_IP}/24
+          WAN: eth0
+          Default theme: ${DEFAULT_THEME}
+          EOF
+
+          (cd release && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: immortalwrt-${{ inputs.release_tag }}-x86-64-ext4-efi
+          path: release/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          TAG="firmware-${RELEASE_TAG}-x86_64-efi-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" release/firmware/* release/metadata/* release/logs/* release/SHA256SUMS \
+            --title "ImmortalWrt ${RELEASE_TAG} x86-64 EXT4 EFI" \
+            --notes "Automated custom build. See BUILD-INFO.txt, manifest, config and SHA256SUMS in assets."

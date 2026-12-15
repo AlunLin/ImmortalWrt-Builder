@@ -1,0 +1,7 @@
+#!/bin/sh
+# First-boot customization. This script is removed after successful execution.
+uci set system.@system[0].hostname='__HOSTNAME__'
+uci commit system
+uci set luci.main.mediaurlbase='/luci-static/__DEFAULT_THEME__'
+uci commit luci
+exit 0
