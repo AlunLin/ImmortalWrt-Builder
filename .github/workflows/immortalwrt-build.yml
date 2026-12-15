@@ -139,7 +139,6 @@ jobs:
           CONFIG_PACKAGE_luci-base=y
           CONFIG_PACKAGE_luci-compat=y
           CONFIG_PACKAGE_luci-nginx=y
-          CONFIG_PACKAGE_nginx=y
           CONFIG_PACKAGE_nginx-ssl=y
           # Modern LuCI uses luci-proto-wireguard for WireGuard protocol configuration.
           CONFIG_PACKAGE_luci-proto-wireguard=y
@@ -173,7 +172,7 @@ jobs:
           # Fail early if requested packages did not resolve from the selected feeds.
           for pkg in luci-proto-wireguard luci-app-ddns-go luci-app-vlmcsd \
                      luci-app-passwall luci-app-openclash luci-theme-argon \
-                     luci-theme-vantage luci-nginx nginx; do
+                     luci-theme-vantage luci-nginx nginx-ssl; do
             if ! grep -Eq "^CONFIG_PACKAGE_${pkg}=y$" .config; then
               echo "::error::Package ${pkg} is unavailable or incompatible with ${SOURCE_TAG}."
               exit 1
