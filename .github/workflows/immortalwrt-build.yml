@@ -297,14 +297,6 @@ jobs:
 
           (cd release && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
 
-      - name: Upload workflow artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: immortalwrt-${{ inputs.release_tag }}-x86-64-ext4-efi
-          path: release/
-          if-no-files-found: error
-          retention-days: 30
-
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -314,4 +306,5 @@ jobs:
           TAG="firmware-${RELEASE_TAG}-x86_64-efi-${GITHUB_RUN_NUMBER}"
           gh release create "$TAG" release/firmware/* release/metadata/* release/logs/* release/SHA256SUMS \
             --title "ImmortalWrt ${RELEASE_TAG} x86-64 EXT4 EFI" \
-            --notes "Automated custom build. See BUILD-INFO.txt, manifest, config and SHA256SUMS in assets."
+            --notes "Automated custom build. See BUILD-INFO.txt, manifest, config and SHA256SUMS in assets." \
+            --draft
