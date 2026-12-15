@@ -76,7 +76,8 @@ jobs:
             build-essential clang flex bison g++ gawk gcc-multilib g++-multilib \
             gettext git libncurses-dev libssl-dev python3-setuptools rsync unzip \
             zlib1g-dev file wget curl time xsltproc libelf-dev qemu-utils \
-            device-tree-compiler python3-pyelftools python3-yaml ccache
+            device-tree-compiler python3-pyelftools python3-yaml ccache \
+            cmake ninja-build pkg-config
           sudo timedatectl set-timezone UTC
 
       - name: Clone ImmortalWrt stable source
@@ -110,6 +111,15 @@ jobs:
           EOF
           ./scripts/feeds update -a 2>&1 | tee ../feeds-update.log
           ./scripts/feeds install -a 2>&1 | tee ../feeds-install.log
+
+          # The pinned packages feed still asks rustc to download its CI LLVM
+          # artifact, which upstream has since removed (build fails with 404).
+          # Match the upstream fix: build/use LLVM from the source tree instead.
+          RUST_MAKEFILE=feeds/packages/lang/rust/Makefile
+          sed -i 's/--set=llvm.download-ci-llvm=true/--set=llvm.download-ci-llvm=false/' "$RUST_MAKEFILE"
+          grep -q 'llvm.download-ci-llvm=false' "$RUST_MAKEFILE" || {
+            echo "::error::Could not disable rust CI LLVM download in $RUST_MAKEFILE"; exit 1;
+          }
 
       - name: Apply first-boot settings and build configuration
         env:
