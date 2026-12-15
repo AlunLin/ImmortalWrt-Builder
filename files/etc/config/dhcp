@@ -1,0 +1,131 @@
+config dnsmasq
+	option domainneeded '1'
+	option localise_queries '1'
+	option rebind_protection '0'
+	option local '/lan/'
+	option domain 'Sanaeko-meiko.studio'
+	option expandhosts '1'
+	option cachesize '0'
+	option authoritative '1'
+	option readethers '1'
+	option leasefile '/tmp/dhcp.leases'
+	option localservice '0'
+	option ednspacket_max '1232'
+	option port '53'
+	option allservers '1'
+	option min_ttl '3600'
+	option dnsforwardmax '10000'
+	option localuse '1'
+	option noresolv '1'
+	list server '127.0.0.1#7874'
+	option filter_aaaa '0'
+
+config dhcp 'lan'
+	option interface 'lan'
+	option start '151'
+	option limit '150'
+	option leasetime '12h'
+	option dhcpv4 'server'
+	option force '1'
+	option ra 'server'
+	option dhcpv6 'server'
+	list ntp 'ntp.aliyun.com'
+	option ra_useleasetime '1'
+
+config dhcp 'vlan3'
+	option interface 'vlan3'
+	option start '50'
+	option limit '200'
+	option leasetime '72h'
+	option ra 'server'
+	option dhcpv6 'server'
+	list ntp 'ntp.aliyun.com'
+	option ra_useleasetime '1'
+
+config dhcp 'vlan2'
+	option interface 'vlan2'
+	option start '2'
+	option end '230'
+	option leasetime '24h'
+	option limit '150'
+	option ra 'server'
+	option dhcpv6 'server'
+	list dns '2001:4860:4860::8888'
+	list dns '2001:4860:4860::8844'
+	list ntp 'ntp.aliyun.com'
+	option ra_default '1'
+	list ra_flags 'other-config'
+	option ra_useleasetime '1'
+
+config dhcp 'wan'
+	option interface 'wan'
+	option ignore '1'
+
+config odhcpd 'odhcpd'
+	option maindhcp '0'
+	option leasefile '/tmp/hosts/odhcpd'
+	option leasetrigger '/usr/sbin/odhcpd-update'
+	option loglevel '4'
+	option piofolder '/tmp/odhcpd-piofolder'
+
+config srvhost
+	option srv '_vlmcs._tcp'
+	option target 'SANAEKO-RT'
+	option port '1688'
+	option class '0'
+	option weight '100'
+
+config host
+	option name 'MiWiFi'
+	list mac 'A4:A9:30:21:11:6F'
+	option ip '192.168.0.234'
+	option leasetime 'infinite'
+
+config host
+	option name 'Sanaekoone13Pro'
+	option ip '192.168.233.111'
+	option mac '5C:50:D9:76:B4:18'
+
+config host
+	option name 'Meiko-iPhone-12'
+	option ip '192.168.233.92'
+	option mac '0C:19:F8:6F:C3:19'
+
+config host
+	option name 'Redmi-K70'
+	option ip '192.168.233.136'
+	option mac 'A4:CC:B3:1F:14:BE'
+
+config host
+	option name 'MiWiFi-RD08'
+	option ip '192.168.233.131'
+	option mac 'A4:A9:30:84:93:DB'
+
+config host
+	option name 'MiWiFi-RM1800'
+	option ip '192.168.33.15'
+	option mac '28:D1:27:80:F7:FE'
+
+config domain
+	option name 'dl.playstation.net'
+	option ip '192.168.0.2'
+
+config host
+	option ip '192.168.233.119'
+	option mac 'BC:60:A7:FF:13:14'
+
+config domain '_sc_pw'
+	option name 'pw'
+	option ip '192.168.0.1'
+	option comments 'passwall'
+
+config domain 'default_server'
+	option name 'kwrt'
+	option ip '10.0.0.1'
+	option comments '后台地址'
+
+config host
+	option name 'Lenovo09FB5E'
+	option ip '192.168.233.221'
+	list mac 'F8:28:19:09:FB:5E'
+

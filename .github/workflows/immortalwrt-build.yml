@@ -52,6 +52,10 @@ jobs:
           HOSTNAME: ${{ inputs.hostname }}
           LAN_IP: ${{ inputs.lan_ip }}
           ROOTFS_SIZE: ${{ inputs.rootfs_size }}
+          DEFAULT_THEME: ${{ inputs.default_theme }}
+          PPPOE_USERNAME: ${{ secrets.PPPOE_USERNAME }}
+          PPPOE_PASSWORD: ${{ secrets.PPPOE_PASSWORD }}
+          WG_PRIVATE_KEY: ${{ secrets.WG_PRIVATE_KEY }}
         run: |
           set -euo pipefail
           [[ "$RELEASE_TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
@@ -107,18 +111,15 @@ jobs:
           ./scripts/feeds update -a 2>&1 | tee ../feeds-update.log
           ./scripts/feeds install -a 2>&1 | tee ../feeds-install.log
 
-      - name: Apply network config and build configuration
+      - name: Apply first-boot settings and build configuration
         env:
           HOSTNAME: ${{ inputs.hostname }}
-          LAN_IP: ${{ inputs.lan_ip }}
           ROOTFS_SIZE: ${{ inputs.rootfs_size }}
           DEFAULT_THEME: ${{ inputs.default_theme }}
         run: |
           set -euo pipefail
           cd immortalwrt
-          mkdir -p files/etc/config files/etc/uci-defaults
-          install -m 0644 ../files/etc/config/network files/etc/config/network
-          sed -i "s/__LAN_IP__/${LAN_IP}/g" files/etc/config/network
+          mkdir -p files/etc/uci-defaults
           install -m 0755 ../files/etc/uci-defaults/99-builder-settings files/etc/uci-defaults/99-builder-settings
           sed -i "s/__HOSTNAME__/${HOSTNAME}/g; s/__DEFAULT_THEME__/${DEFAULT_THEME}/g" \
             files/etc/uci-defaults/99-builder-settings
@@ -178,6 +179,59 @@ jobs:
               exit 1
             fi
           done
+
+      - name: Apply network configuration
+        shell: bash
+        env:
+          LAN_IP: ${{ inputs.lan_ip }}
+          PPPOE_USERNAME: ${{ secrets.PPPOE_USERNAME }}
+          PPPOE_PASSWORD: ${{ secrets.PPPOE_PASSWORD }}
+          WG_PRIVATE_KEY: ${{ secrets.WG_PRIVATE_KEY }}
+          WG_PEER_JCJR_PUBLIC_KEY: ${{ secrets.WG_PEER_JCJR_PUBLIC_KEY }}
+          WG_ENDPOINT_JCJR_HOST: ${{ secrets.WG_ENDPOINT_JCJR_HOST }}
+          WG_PEER_IPHONE_PUBLIC_KEY: ${{ secrets.WG_PEER_IPHONE_PUBLIC_KEY }}
+          WG_PEER_WANASON_PUBLIC_KEY: ${{ secrets.WG_PEER_WANASON_PUBLIC_KEY }}
+          WG_ENDPOINT_WANASON_HOST: ${{ secrets.WG_ENDPOINT_WANASON_HOST }}
+        run: |
+          set -euo pipefail
+          mkdir -p immortalwrt/files/etc/config
+          cp files/etc/config/network immortalwrt/files/etc/config/network
+          cp files/etc/config/dhcp immortalwrt/files/etc/config/dhcp
+          cp files/etc/config/firewall immortalwrt/files/etc/config/firewall
+          sed -i 's/\r$//' immortalwrt/files/etc/config/network \
+            immortalwrt/files/etc/config/dhcp immortalwrt/files/etc/config/firewall
+
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          p = Path("immortalwrt/files/etc/config/network")
+          s = p.read_text()
+
+          replacements = {
+              "__LAN_IP__": os.environ["LAN_IP"],
+              "__PPPOE_USERNAME__": os.environ["PPPOE_USERNAME"],
+              "__PPPOE_PASSWORD__": os.environ["PPPOE_PASSWORD"],
+              "__WG_PRIVATE_KEY__": os.environ["WG_PRIVATE_KEY"],
+              "__WG_PEER_JCJR_PUBLIC_KEY__": os.environ["WG_PEER_JCJR_PUBLIC_KEY"],
+              "__WG_ENDPOINT_JCJR_HOST__": os.environ["WG_ENDPOINT_JCJR_HOST"],
+              "__WG_PEER_IPHONE_PUBLIC_KEY__": os.environ["WG_PEER_IPHONE_PUBLIC_KEY"],
+              "__WG_PEER_WANASON_PUBLIC_KEY__": os.environ["WG_PEER_WANASON_PUBLIC_KEY"],
+              "__WG_ENDPOINT_WANASON_HOST__": os.environ["WG_ENDPOINT_WANASON_HOST"],
+          }
+
+          for old, new in replacements.items():
+              if not new:
+                  raise SystemExit("Missing required GitHub Secret or input")
+              if "\n" in new or "\r" in new:
+                  raise SystemExit("Invalid multiline configuration value")
+              s = s.replace(old, new)
+
+          if "__" in s:
+              raise SystemExit("Unresolved network configuration placeholder")
+
+          p.write_text(s)
+          PY
 
       - name: Cache downloaded source archives
         uses: actions/cache@v4

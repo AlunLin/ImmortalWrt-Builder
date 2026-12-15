@@ -1,0 +1,328 @@
+config defaults
+	option input 'REJECT'
+	option output 'ACCEPT'
+	option forward 'REJECT'
+	option synflood_protect '1'
+
+config zone
+	option name 'lan'
+	option input 'ACCEPT'
+	option output 'ACCEPT'
+	option forward 'ACCEPT'
+	list network 'lan'
+	list network 'vlan2'
+	list network 'vlan3'
+
+config zone
+	option name 'wan'
+	option input 'REJECT'
+	option output 'ACCEPT'
+	option forward 'REJECT'
+	option masq '1'
+	option mtu_fix '1'
+	list network 'wan'
+	list network 'wan6'
+
+config forwarding
+	option src 'lan'
+	option dest 'wan'
+
+config rule
+	option name 'Allow-DHCP-Renew'
+	option src 'wan'
+	option proto 'udp'
+	option dest_port '68'
+	option target 'ACCEPT'
+	option family 'ipv4'
+
+config rule
+	option name 'Allow-Ping'
+	option src 'wan'
+	option proto 'icmp'
+	option icmp_type 'echo-request'
+	option family 'ipv4'
+	option target 'ACCEPT'
+
+config rule
+	option name 'Allow-IGMP'
+	option src 'wan'
+	option proto 'igmp'
+	option family 'ipv4'
+	option target 'ACCEPT'
+
+config rule
+	option name 'Allow-DHCPv6'
+	option src 'wan'
+	option proto 'udp'
+	option dest_port '546'
+	option family 'ipv6'
+	option target 'ACCEPT'
+
+config rule
+	option name 'Allow-MLD'
+	option src 'wan'
+	option proto 'icmp'
+	option src_ip 'fe80::/10'
+	list icmp_type '130/0'
+	list icmp_type '131/0'
+	list icmp_type '132/0'
+	list icmp_type '143/0'
+	option family 'ipv6'
+	option target 'ACCEPT'
+
+config rule
+	option name 'Allow-ICMPv6-Input'
+	option src 'wan'
+	option proto 'icmp'
+	list icmp_type 'echo-request'
+	list icmp_type 'echo-reply'
+	list icmp_type 'destination-unreachable'
+	list icmp_type 'packet-too-big'
+	list icmp_type 'time-exceeded'
+	list icmp_type 'bad-header'
+	list icmp_type 'unknown-header-type'
+	list icmp_type 'router-solicitation'
+	list icmp_type 'neighbour-solicitation'
+	list icmp_type 'router-advertisement'
+	list icmp_type 'neighbour-advertisement'
+	option limit '1000/sec'
+	option family 'ipv6'
+	option target 'ACCEPT'
+
+config rule
+	option name 'Allow-ICMPv6-Forward'
+	option src 'wan'
+	option dest '*'
+	option proto 'icmp'
+	list icmp_type 'echo-request'
+	list icmp_type 'echo-reply'
+	list icmp_type 'destination-unreachable'
+	list icmp_type 'packet-too-big'
+	list icmp_type 'time-exceeded'
+	list icmp_type 'bad-header'
+	list icmp_type 'unknown-header-type'
+	option limit '1000/sec'
+	option family 'ipv6'
+	option target 'ACCEPT'
+
+config rule
+	option name 'Allow-IPSec-ESP'
+	option src 'wan'
+	option dest 'lan'
+	option proto 'esp'
+	option target 'ACCEPT'
+
+config rule
+	option name 'Allow-ISAKMP'
+	option src 'wan'
+	option dest 'lan'
+	option dest_port '500'
+	option proto 'udp'
+	option target 'ACCEPT'
+
+config rule
+	option name 'Support-UDP-Traceroute'
+	option src 'wan'
+	option dest_port '33434:33689'
+	option proto 'udp'
+	option family 'ipv4'
+	option target 'REJECT'
+	option enabled '0'
+
+config include
+	option path '/etc/firewall.user'
+
+config rule 'kms'
+	option name 'kms'
+	option target 'ACCEPT'
+	option src 'wan'
+	option proto 'tcp'
+	option dest_port '1688'
+
+config rule
+	option name 'ps4-block'
+	option src 'lan'
+	list src_ip '192.168.233.119'
+	option dest 'wan'
+	option target 'REJECT'
+
+config redirect
+	option dest 'lan'
+	option target 'DNAT'
+	option name 'NAS-HTTPS'
+	option src 'wan'
+	option src_dport '28001'
+	option dest_ip '192.168.233.33'
+	option dest_port '8001'
+	option enabled '0'
+
+config redirect
+	option dest 'lan'
+	option target 'DNAT'
+	option name 'HA'
+	option src 'wan'
+	option src_dport '23332'
+	option dest_ip '192.168.0.99'
+	option dest_port '8123'
+
+config redirect
+	option dest 'lan'
+	option target 'DNAT'
+	option name 'TR'
+	option src 'wan'
+	option src_dport '51412'
+	option dest_ip '192.168.233.33'
+	option dest_port '51412'
+
+config redirect
+	option dest 'lan'
+	option target 'DNAT'
+	option name 'QBT'
+	option src 'wan'
+	option src_dport '8085'
+	option dest_ip '192.168.233.33'
+	option dest_port '8085'
+
+config redirect
+	option dest 'lan'
+	option target 'DNAT'
+	option name 'ESXi'
+	option src 'wan'
+	option src_dport '23339'
+	option dest_ip '192.168.0.100'
+	option dest_port '443'
+
+config redirect
+	option dest 'lan'
+	option target 'DNAT'
+	option name 'WebDev'
+	option src 'wan'
+	option src_dport '25001'
+	option dest_ip '192.168.233.33'
+	option dest_port '5005'
+
+config redirect
+	option dest 'lan'
+	option target 'DNAT'
+	option name 'NAS-HTTP'
+	option src 'wan'
+	option src_dport '28000'
+	option dest_ip '192.168.233.33'
+	option dest_port '8000'
+	option enabled '0'
+
+config redirect
+	option dest 'lan'
+	option target 'DNAT'
+	option name 'FNOS-JELLYFIN'
+	option src 'wan'
+	option src_dport '28005'
+	option dest_ip '192.168.233.33'
+	option dest_port '8005'
+	option enabled '0'
+
+config redirect
+	option dest 'lan'
+	option target 'DNAT'
+	option name 'FNOS-HTTP-5666'
+	option src 'wan'
+	option src_dport '5666'
+	option dest_ip '192.168.233.33'
+	option dest_port '5666'
+	option enabled '0'
+
+config redirect
+	option dest 'lan'
+	option target 'DNAT'
+	option name 'FNOS-HTTP-5667'
+	option src 'wan'
+	option src_dport '5667'
+	option dest_ip '192.168.233.33'
+	option dest_port '5667'
+	option enabled '0'
+
+config redirect
+	option dest 'lan'
+	option target 'DNAT'
+	option name 'FNOS-ANI-RSS'
+	option src 'wan'
+	option src_dport '17789'
+	option dest_ip '192.168.233.33'
+	option dest_port '17789'
+
+config redirect
+	option dest 'lan'
+	option target 'DNAT'
+	option name 'FNOS-ABGM'
+	option src 'wan'
+	option src_dport '17892'
+	option dest_ip '192.168.233.33'
+	option dest_port '17892'
+
+config redirect
+	option dest 'lan'
+	option target 'DNAT'
+	option name 'WebDav-https'
+	option src 'wan'
+	option src_dport '25006'
+	option dest_ip '192.168.233.33'
+	option dest_port '5006'
+
+config redirect
+	option dest 'lan'
+	option target 'DNAT'
+	option name 'RUSTDESK'
+	option src 'wan'
+	option src_dport '21115-21119'
+	option dest_ip '192.168.0.98'
+	option dest_port '21115-21119'
+
+config redirect
+	option dest 'lan'
+	option target 'DNAT'
+	option name 'Uptime-Kuma'
+	option src 'wan'
+	option src_dport '23001'
+	option dest_ip '192.168.0.98'
+	option dest_port '3001'
+
+config redirect
+	option dest 'lan'
+	option target 'DNAT'
+	option name 'TINY-RDP'
+	option src 'wan'
+	option src_dport '23320'
+	option dest_ip '192.168.233.20'
+	option dest_port '3389'
+
+config zone
+	option name 'wgzone'
+	option input 'ACCEPT'
+	option output 'ACCEPT'
+	option forward 'ACCEPT'
+	option masq '1'
+	list network 'wg0'
+
+config forwarding
+	option src 'wgzone'
+	option dest 'lan'
+
+config forwarding
+	option src 'lan'
+	option dest 'wgzone'
+
+config rule
+	option src 'wan'
+	option name 'Allow WG'
+	option dest_port '51821'
+	option target 'ACCEPT'
+
+config rule
+	option src 'wan'
+	option dest 'lan'
+	option name 'allow WebDav'
+	option src_port '25006'
+	list dest_ip '192.168.233.33'
+	option dest_port '5006'
+	option target 'ACCEPT'
+
