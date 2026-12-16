@@ -11,12 +11,12 @@ on:
       hostname:
         description: "Router hostname"
         required: true
-        default: "SANAEKO-RT"
+        default: "13500H-RT"
         type: string
       lan_ip:
         description: "LAN IPv4 address"
         required: true
-        default: "192.168.0.1"
+        default: "192.168.8.1"
         type: string
       rootfs_size:
         description: "EXT4 rootfs partition size (MiB)"
@@ -200,8 +200,6 @@ jobs:
           WG_PEER_JCJR_PUBLIC_KEY: ${{ secrets.WG_PEER_JCJR_PUBLIC_KEY }}
           WG_ENDPOINT_JCJR_HOST: ${{ secrets.WG_ENDPOINT_JCJR_HOST }}
           WG_PEER_IPHONE_PUBLIC_KEY: ${{ secrets.WG_PEER_IPHONE_PUBLIC_KEY }}
-          WG_PEER_WANASON_PUBLIC_KEY: ${{ secrets.WG_PEER_WANASON_PUBLIC_KEY }}
-          WG_ENDPOINT_WANASON_HOST: ${{ secrets.WG_ENDPOINT_WANASON_HOST }}
         run: |
           set -euo pipefail
           mkdir -p immortalwrt/files/etc/config
@@ -226,8 +224,6 @@ jobs:
               "__WG_PEER_JCJR_PUBLIC_KEY__": os.environ["WG_PEER_JCJR_PUBLIC_KEY"],
               "__WG_ENDPOINT_JCJR_HOST__": os.environ["WG_ENDPOINT_JCJR_HOST"],
               "__WG_PEER_IPHONE_PUBLIC_KEY__": os.environ["WG_PEER_IPHONE_PUBLIC_KEY"],
-              "__WG_PEER_WANASON_PUBLIC_KEY__": os.environ["WG_PEER_WANASON_PUBLIC_KEY"],
-              "__WG_ENDPOINT_WANASON_HOST__": os.environ["WG_ENDPOINT_WANASON_HOST"],
           }
 
           for old, new in replacements.items():

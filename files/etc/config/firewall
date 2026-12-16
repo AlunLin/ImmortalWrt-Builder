@@ -2,22 +2,24 @@ config defaults
 	option input 'REJECT'
 	option output 'ACCEPT'
 	option forward 'REJECT'
+	option flow_offloading '1'
+	option flow_offloading_hw '1'
+	option fullcone '0'
 	option synflood_protect '1'
+	option tcpcca 'cubic'
 
 config zone
 	option name 'lan'
+	list network 'lan'
 	option input 'ACCEPT'
 	option output 'ACCEPT'
 	option forward 'ACCEPT'
-	list network 'lan'
-	list network 'vlan2'
-	list network 'vlan3'
 
 config zone
 	option name 'wan'
 	option input 'REJECT'
 	option output 'ACCEPT'
-	option forward 'REJECT'
+	option forward 'DROP'
 	option masq '1'
 	option mtu_fix '1'
 	list network 'wan'
@@ -120,180 +122,14 @@ config rule
 	option proto 'udp'
 	option target 'ACCEPT'
 
-config rule
-	option name 'Support-UDP-Traceroute'
-	option src 'wan'
-	option dest_port '33434:33689'
-	option proto 'udp'
-	option family 'ipv4'
-	option target 'REJECT'
-	option enabled '0'
+config include 'passwall'
+	option type 'script'
+	option path '/var/etc/passwall.include'
+	option reload '1'
 
-config include
-	option path '/etc/firewall.user'
-
-config rule 'kms'
-	option name 'kms'
-	option target 'ACCEPT'
-	option src 'wan'
-	option proto 'tcp'
-	option dest_port '1688'
-
-config rule
-	option name 'ps4-block'
-	option src 'lan'
-	list src_ip '192.168.233.119'
-	option dest 'wan'
-	option target 'REJECT'
-
-config redirect
+config forwarding
+	option src 'wgzone'
 	option dest 'lan'
-	option target 'DNAT'
-	option name 'NAS-HTTPS'
-	option src 'wan'
-	option src_dport '28001'
-	option dest_ip '192.168.233.33'
-	option dest_port '8001'
-	option enabled '0'
-
-config redirect
-	option dest 'lan'
-	option target 'DNAT'
-	option name 'HA'
-	option src 'wan'
-	option src_dport '23332'
-	option dest_ip '192.168.0.99'
-	option dest_port '8123'
-
-config redirect
-	option dest 'lan'
-	option target 'DNAT'
-	option name 'TR'
-	option src 'wan'
-	option src_dport '51412'
-	option dest_ip '192.168.233.33'
-	option dest_port '51412'
-
-config redirect
-	option dest 'lan'
-	option target 'DNAT'
-	option name 'QBT'
-	option src 'wan'
-	option src_dport '8085'
-	option dest_ip '192.168.233.33'
-	option dest_port '8085'
-
-config redirect
-	option dest 'lan'
-	option target 'DNAT'
-	option name 'ESXi'
-	option src 'wan'
-	option src_dport '23339'
-	option dest_ip '192.168.0.100'
-	option dest_port '443'
-
-config redirect
-	option dest 'lan'
-	option target 'DNAT'
-	option name 'WebDev'
-	option src 'wan'
-	option src_dport '25001'
-	option dest_ip '192.168.233.33'
-	option dest_port '5005'
-
-config redirect
-	option dest 'lan'
-	option target 'DNAT'
-	option name 'NAS-HTTP'
-	option src 'wan'
-	option src_dport '28000'
-	option dest_ip '192.168.233.33'
-	option dest_port '8000'
-	option enabled '0'
-
-config redirect
-	option dest 'lan'
-	option target 'DNAT'
-	option name 'FNOS-JELLYFIN'
-	option src 'wan'
-	option src_dport '28005'
-	option dest_ip '192.168.233.33'
-	option dest_port '8005'
-	option enabled '0'
-
-config redirect
-	option dest 'lan'
-	option target 'DNAT'
-	option name 'FNOS-HTTP-5666'
-	option src 'wan'
-	option src_dport '5666'
-	option dest_ip '192.168.233.33'
-	option dest_port '5666'
-	option enabled '0'
-
-config redirect
-	option dest 'lan'
-	option target 'DNAT'
-	option name 'FNOS-HTTP-5667'
-	option src 'wan'
-	option src_dport '5667'
-	option dest_ip '192.168.233.33'
-	option dest_port '5667'
-	option enabled '0'
-
-config redirect
-	option dest 'lan'
-	option target 'DNAT'
-	option name 'FNOS-ANI-RSS'
-	option src 'wan'
-	option src_dport '17789'
-	option dest_ip '192.168.233.33'
-	option dest_port '17789'
-
-config redirect
-	option dest 'lan'
-	option target 'DNAT'
-	option name 'FNOS-ABGM'
-	option src 'wan'
-	option src_dport '17892'
-	option dest_ip '192.168.233.33'
-	option dest_port '17892'
-
-config redirect
-	option dest 'lan'
-	option target 'DNAT'
-	option name 'WebDav-https'
-	option src 'wan'
-	option src_dport '25006'
-	option dest_ip '192.168.233.33'
-	option dest_port '5006'
-
-config redirect
-	option dest 'lan'
-	option target 'DNAT'
-	option name 'RUSTDESK'
-	option src 'wan'
-	option src_dport '21115-21119'
-	option dest_ip '192.168.0.98'
-	option dest_port '21115-21119'
-
-config redirect
-	option dest 'lan'
-	option target 'DNAT'
-	option name 'Uptime-Kuma'
-	option src 'wan'
-	option src_dport '23001'
-	option dest_ip '192.168.0.98'
-	option dest_port '3001'
-
-config redirect
-	option dest 'lan'
-	option target 'DNAT'
-	option name 'TINY-RDP'
-	option src 'wan'
-	option src_dport '23320'
-	option dest_ip '192.168.233.20'
-	option dest_port '3389'
 
 config zone
 	option name 'wgzone'
@@ -304,25 +140,16 @@ config zone
 	list network 'wg0'
 
 config forwarding
-	option src 'wgzone'
-	option dest 'lan'
-
-config forwarding
 	option src 'lan'
 	option dest 'wgzone'
 
 config rule
 	option src 'wan'
-	option name 'Allow WG'
+	option name 'Allow-WireGuard-51821'
+	list proto 'udp'
 	option dest_port '51821'
 	option target 'ACCEPT'
 
-config rule
-	option src 'wan'
-	option dest 'lan'
-	option name 'allow WebDav'
-	option src_port '25006'
-	list dest_ip '192.168.233.33'
-	option dest_port '5006'
-	option target 'ACCEPT'
-
+config include 'openclash'
+	option type 'script'
+	option path '/var/etc/openclash.include'
