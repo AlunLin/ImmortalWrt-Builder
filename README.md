@@ -55,7 +55,8 @@ The build selects `luci-nginx`, `nginx`, and `nginx-ssl`, and explicitly does no
 ## Output
 
 The workflow uploads:
-- EFI combined EXT4 image(s)
+- EFI combined EXT4 qcow2 image (for Proxmox VE)
+- Raw EFI combined EXT4 image `.img.gz` for the official x86/64 sysupgrade
 - Full `.config`
 - Feed source list
 - Firmware manifest
@@ -63,7 +64,8 @@ The workflow uploads:
 - Feed update/install, defconfig, download and compile logs
 - SHA256SUMS
 
-The same output is attached to a GitHub Release tagged with the build number.
+The same output is attached to a GitHub Release tagged
+`firmware-<release>-x86_64-efi-<yyyyMMdd>-<run-number>` (date in UTC).
 
 ## RootFS size
 
