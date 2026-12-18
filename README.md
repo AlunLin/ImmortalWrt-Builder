@@ -8,8 +8,8 @@ Defaults are tailored to the requested configuration:
 - Filesystem: EXT4
 - Boot image: combined EFI
 - RootFS partition: 4096 MiB
-- Hostname: `SANAEKO-RT`
-- LAN: `192.168.0.1/24`
+- Hostname: `13500H-RT`
+- LAN: `192.168.8.1/24`
 - WAN: `eth0` using DHCP
 - LAN bridge: `br-lan` containing `eth1`
 - IPv6 enabled; DHCPv6 client on WAN and prefix delegation to LAN
